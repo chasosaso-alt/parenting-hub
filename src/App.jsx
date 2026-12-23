@@ -290,7 +290,8 @@ function ParentingHub({ cfg, onLock, onReset }) {
 
   return (
     <div style={{ minHeight:"100vh", background:"linear-gradient(135deg,#FFF0F5 0%,#FFF5EE 50%,#FFF9F0 100%)", fontFamily:"'Apple SD Gothic Neo','Noto Sans KR',sans-serif", paddingBottom:90 }}>
-      <div style={{ background:"linear-gradient(135deg,#FFB7C5,#FFCBA4)", padding:"24px 20px 14px", position:"sticky", top:0, zIndex:100, boxShadow:"0 4px 24px rgba(255,150,150,0.2)" }}>
+      <div style={{ position:"sticky", top:0, zIndex:100 }}>
+      <div style={{ background:"linear-gradient(135deg,#FFB7C5,#FFCBA4)", padding:"24px 20px 14px", boxShadow:"0 4px 24px rgba(255,150,150,0.2)" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
             <span style={{ fontSize:30, animation:"wobble 3s ease-in-out infinite", display:"inline-block" }}>🐻</span>
@@ -320,12 +321,13 @@ function ParentingHub({ cfg, onLock, onReset }) {
         </div>
       </div>
 
-      <div style={{ display:"flex", background:"#fff", borderBottom:"1px solid #FFE4E8", position:"sticky", top:116, zIndex:99, boxShadow:"0 2px 8px rgba(255,150,150,0.08)" }}>
+      <div style={{ display:"flex", background:"#fff", borderBottom:"1px solid #FFE4E8", boxShadow:"0 2px 8px rgba(255,150,150,0.08)" }}>
         {TABS.map(t=>(
-          <button key={t} onClick={()=>{setTab(t);setFilterTag("전체");setShowAdd(false);}} style={{ flex:1, padding:"12px 0", border:"none", background:"none", fontSize:12, fontWeight:tab===t?700:500, color:tab===t?tabAccent:"#C4A0AA", borderBottom:tab===t?`2.5px solid ${tabAccent}`:"2.5px solid transparent", cursor:"pointer", fontFamily:"inherit", transition:"all 0.2s" }}>
-            {EMOJI_MAP[t]} {t}
+          <button key={t} onClick={()=>{setTab(t);setFilterTag("전체");setShowAdd(false);}} style={{ flex:1, minWidth:0, padding:"8px 0 9px", border:"none", background:"none", fontSize:11, fontWeight:tab===t?700:500, color:tab===t?tabAccent:"#C4A0AA", borderBottom:tab===t?`2.5px solid ${tabAccent}`:"2.5px solid transparent", cursor:"pointer", fontFamily:"inherit", transition:"all 0.2s" }}>
+            <div style={{ fontSize:16, lineHeight:"20px" }}>{EMOJI_MAP[t]}</div><div style={{ whiteSpace:"nowrap" }}>{t}</div>
           </button>
         ))}
+      </div>
       </div>
 
       <div style={{ padding:"18px 16px 0" }}>
@@ -718,7 +720,7 @@ function UlsanTab({ ulsan, mutate, showToast }) {
     );
   }
 
-  const Chevron = ({ open }) => <span style={{ color:"#C4A0AA", fontSize:13 }}>{open?"접기 ▲":"펼치기 ▼"}</span>;
+  const Chevron = ({ open }) => <span style={{ color:"#E08A00", fontSize:13, fontWeight:700, whiteSpace:"nowrap", background:"#FFF3E0", borderRadius:10, padding:"2px 10px" }}>{open?"접기 ▲":"펼치기 ▼"}</span>;
 
   return <>
     <ProgressBar done={doneCnt} total={bring.length} label="🧳 구로에서 챙긴 짐" color={ACCENT} />
@@ -738,13 +740,12 @@ function UlsanTab({ ulsan, mutate, showToast }) {
       </div>
     )}
 
-    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:18 }}>
-      <div onClick={()=>setOpenBring(o=>!o)} style={{ display:"flex", alignItems:"center", gap:10, cursor:"pointer", flex:1 }}>
-        <div style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>🧳 구로에서 가져갈 것 <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({doneCnt}/{bring.length})</span></div>
-        <Chevron open={openBring} />
-      </div>
-      {openBring && <button onClick={resetChecks} style={{ ...smallBtn, background:"#FFF0F3", color:"#C4A0AA" }}>체크 초기화</button>}
+    <div onClick={()=>setOpenBring(o=>!o)} style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginTop:18, cursor:"pointer" }}>
+      <span style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>🧳 구로에서 가져갈 것</span>
+      <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({doneCnt}/{bring.length})</span>
+      <Chevron open={openBring} />
     </div>
+    {openBring && <div style={{ marginTop:8 }}><button onClick={resetChecks} style={{ ...smallBtn, background:"#FFF0F3", color:"#C4A0AA" }}>체크 초기화</button></div>}
     {openBring && bring.length===0 && <EmptyState msg="가져갈 것이 없어요" sub="아래 + 항목 추가로 넣어보세요" />}
     {openBring && cats(bring).map(c=>(
       <div key={c}>
@@ -765,8 +766,9 @@ function UlsanTab({ ulsan, mutate, showToast }) {
       </div>
     ))}
 
-    <div onClick={()=>setOpenHave(o=>!o)} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:28, cursor:"pointer" }}>
-      <div style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>🏠 울산에 있는 것 <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({have.length})</span></div>
+    <div onClick={()=>setOpenHave(o=>!o)} style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginTop:28, cursor:"pointer" }}>
+      <span style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>🏠 울산에 있는 것</span>
+      <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({have.length})</span>
       <Chevron open={openHave} />
     </div>
     {openHave && cats(have).map(c=>(
