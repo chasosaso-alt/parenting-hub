@@ -297,7 +297,7 @@ function ParentingHub({ cfg, onLock, onReset }) {
             <span style={{ fontSize:30, animation:"wobble 3s ease-in-out infinite", display:"inline-block" }}>🐻</span>
             <div>
               <div style={{ color:"#7B4F5E", fontSize:19, fontWeight:800, letterSpacing:-0.5 }}>우리 아이 육아노트</div>
-              <div style={{ color:"rgba(123,79,94,0.7)", fontSize:11 }}>{cfg.repo} · 10초마다 동기화 🌸</div>
+              <div style={{ color:"rgba(123,79,94,0.7)", fontSize:11 }}>{cfg.repo} · 빌드 {typeof __BUILD__==="undefined"?"dev":__BUILD__}</div>
             </div>
           </div>
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
