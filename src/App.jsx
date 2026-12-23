@@ -667,6 +667,23 @@ function UlsanTab({ ulsan, mutate, showToast }) {
   const [openHave, setOpenHave] = useState(false);
   const [edit, setEdit] = useState(null); // { list, id, name, cat }
   const [showDup, setShowDup] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  const exportRef = useRef(null);
+
+  function buildText() {
+    const group = (list, fmt) => [...new Set(list.map(i=>i.cat))].map(c => `■ ${c}\n` + list.filter(i=>i.cat===c).map(fmt).join("\n")).join("\n\n");
+    const done = ulsan.bring.filter(i=>i.done).length;
+    return `🧳 구로에서 가져갈 것 (${done}/${ulsan.bring.length})\n\n` + group(ulsan.bring, i=>`${i.done?"☑":"☐"} ${i.name}`)
+      + `\n\n\n🏠 울산에 있는 것 (${ulsan.have.length})\n\n` + group(ulsan.have, i=>`- ${i.name}`);
+  }
+  async function copyText() {
+    const text = buildText();
+    try { await navigator.clipboard.writeText(text); showToast("복사됨 📋"); }
+    catch {
+      const el = exportRef.current;
+      if (el) { el.focus(); el.select(); try { document.execCommand("copy"); showToast("복사됨 📋"); } catch { showToast("글을 길게 눌러 복사해주세요"); } }
+    }
+  }
 
   const bring = ulsan.bring, have = ulsan.have;
   const doneCnt = bring.filter(i=>i.done).length;
@@ -788,6 +805,14 @@ function UlsanTab({ ulsan, mutate, showToast }) {
         </div>
       </div>
     ))}
+
+    <button onClick={()=>setShowExport(o=>!o)} style={{ width:"100%", marginTop:14, padding:"12px 0", borderRadius:16, border:"none", background:"#FFF0F3", color:"#C4A0AA", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:"inherit" }}>{showExport?"내보내기 닫기 ▲":"📤 텍스트로 내보내기"}</button>
+    {showExport && (
+      <div style={{ marginTop:10, background:"#fff", borderRadius:16, padding:14, boxShadow:"0 2px 12px rgba(255,150,150,0.1)", border:"1.5px solid #FFE4E8" }}>
+        <textarea ref={exportRef} readOnly value={buildText()} style={{ width:"100%", height:260, boxSizing:"border-box", border:"1.5px solid #FFD6DF", borderRadius:12, padding:10, fontSize:13, lineHeight:1.6, fontFamily:"inherit", color:"#7B4F5E", background:"#FFF8FA", resize:"vertical" }} />
+        <button onClick={copyText} style={{ ...smallBtn, width:"100%", marginTop:10, padding:"12px 0", fontSize:14, background:ACCENT, color:"#fff" }}>📋 전체 복사</button>
+      </div>
+    )}
 
     {!showForm
       ? <button onClick={()=>setShowForm(true)} style={{ width:"100%", marginTop:24, padding:"14px 0", borderRadius:16, border:`2px dashed ${ACCENT}`, background:"#FFFBF3", color:"#C98A1B", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:"inherit" }}>+ 항목 추가</button>
