@@ -5,8 +5,8 @@ const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 60 * 1000;
 const SESSION_KEY = "parenting-pin-session";
 
-const TABS = ["일정", "할일", "구매목록", "놀이장소", "울산준비"];
-const EMOJI_MAP = { "일정":"📅", "할일":"✅", "구매목록":"🛒", "놀이장소":"🗺️", "울산준비":"🧳" };
+const TABS = ["일정", "할일", "구매목록", "놀이장소", "울산준비", "남편할일"];
+const EMOJI_MAP = { "일정":"📅", "할일":"✅", "구매목록":"🛒", "놀이장소":"🗺️", "울산준비":"🧳", "남편할일":"💝" };
 const TAG_COLORS = {
   외출:"#FF8FAB", 병원:"#80CBC4", 교육:"#81D4FA", 기타:"#C5E1A5",
   위생:"#FFE082", 식품:"#A5D6A7", 장난감:"#FFAB91",
@@ -52,6 +52,54 @@ const ULSAN_DEFAULT = {
     ...mk("b","약 등",["알러지 피부연고 (라도맥스)","안연고","밴드","해열시트"],true),
     ...mk("b","의류",["윗도리 3개","런닝 2개","바지 3개","내복 3벌","신발 1켤레","양말 3켤레","모자 1개","목도리 1개","장갑 1개"],true),
   ],
+};
+
+// 남편이 할 일 초기값 (Firestore/GitHub 데이터에 husband 필드가 없을 때만 사용)
+const hk = (id, name, note) => ({ id, name, ...(note ? { note } : {}), done:false });
+const HUSBAND_DEFAULT = {
+  pregnancy: [
+    hk("p1","검진 일정 직접 챙기기",'"같이 갈까?" 묻지 말고 일정 맞춰 예약하고 동행하기'),
+    hk("p2","병원 함께 가기","결과도 같이 듣기"),
+    hk("p3","집안일 먼저 하기","말해야 하는 도우미가 아니라 보이는 것부터 알아서"),
+    hk("p4","무거운 것·허리 숙이는 일 대신하기","장보기, 분리수거, 바닥 청소 등"),
+    hk("p5","입덧·피로 가볍게 보지 않기",'"조금만 참아" 대신 휴식과 음식 먼저 챙기기'),
+    hk("p6","먹고 싶은 음식·필요한 것 먼저 챙기기"),
+    hk("p7","다리·허리 마사지, 튼살크림 발라주기"),
+    hk("p8","감정기복 이해하고 들어주기","해결책보다 공감 먼저"),
+    hk("p9","태담하기","20주 전후부터 일상 얘기 정도로"),
+    hk("p10","임신·출산·육아 같이 공부하기"),
+    hk("p11","출산 준비 미루지 않기"),
+    hk("p12","배우자 출산휴가 계획 공유하기"),
+    hk("p13","주차별 필요사항 챙기기","매주 현재 주차에 맞는 검사, 영양제, 준비물, 아내 몸 변화를 확인하고 미리 준비하기"),
+    hk("p14","검진 가서 남편이 할 일 물어보기","아래 '검진 가서 물어볼 것' 참고"),
+  ],
+  birth: [
+    hk("b1","카시트 미리 설치하기"),
+    hk("b2","출산가방 같이 싸기"),
+    hk("b3","수술·마취 동의와 통증 관리 미리 논의하기"),
+    hk("b4","출산 직후 아내 상태 먼저 확인하기"),
+    hk("b5","조리원 연락·입소 일정 확인하기"),
+    hk("b6","퇴원 서류 챙기고 퇴원 교육 같이 듣기"),
+    hk("b7","행정 처리 맡기","출생신고(1개월 이내), 행복출산 원스톱, 지원금, 건강보험 피부양자 등록, 태아보험 전환"),
+    hk("b8","집 환경 미리 준비하기","청소, 아기 침대, 수유 공간, 온도·습도"),
+    hk("b9","주차별 필요사항 챙기기"),
+  ],
+  weekly: [
+    hk("w1","이번 주차 검사·검진 일정"),
+    hk("w2","영양제·약 복용 여부","의사 지시 기준"),
+    hk("w3","아내 몸 변화와 불편한 점"),
+    hk("w4","이번 주차에 준비할 물품·서류"),
+    hk("w5","다음 검진까지 물어볼 것 메모"),
+  ],
+  questions: [
+    hk("q1","지금 주차에서 남편이 특히 챙길 것은 무엇인가요?"),
+    hk("q2","아내가 피해야 할 음식·활동·약은 무엇인가요?"),
+    hk("q3","어떤 증상이 있으면 바로 병원에 와야 하나요?"),
+    hk("q4","다음 검진 전까지 준비할 검사·서류는 무엇인가요?"),
+    hk("q5","출산 방식과 통증 관리 선택지는 언제 정하면 되나요?"),
+    hk("q6","남편이 집에서 도울 수 있는 운동·자세·마사지 방법이 있나요?"),
+  ],
+  weeks: [],
 };
 
 // ── PIN 화면 ──────────────────────────────────────────────────────
@@ -276,6 +324,7 @@ function ParentingHub({ cfg, onLock, onReset }) {
 
   const todos = data.todos || [];
   const ulsan = data.ulsan || ULSAN_DEFAULT;
+  const husband = data.husband || HUSBAND_DEFAULT;
   const sortedEvents = [...data.events].sort((a,b) => {
     if (a.done !== b.done) return a.done ? 1 : -1;
     return (a.date+(a.time||"")).localeCompare(b.date+(b.time||""));
@@ -286,7 +335,7 @@ function ParentingHub({ cfg, onLock, onReset }) {
   const eventTags = ["전체",...new Set(data.events.map(e=>e.tag))];
   const itemCats = ["전체",...new Set(data.items.map(i=>i.cat))];
   const placeTags = ["전체",...new Set(data.places.map(p=>p.tag))];
-  const tabAccent = tab==="일정"?"#FF85A1":tab==="할일"?"#B39DDB":tab==="구매목록"?"#80CBA4":tab==="울산준비"?"#FFB74D":"#CE93D8";
+  const tabAccent = tab==="일정"?"#FF85A1":tab==="할일"?"#B39DDB":tab==="구매목록"?"#80CBA4":tab==="울산준비"?"#FFB74D":tab==="남편할일"?"#7FB5E8":"#CE93D8";
 
   return (
     <div style={{ minHeight:"100vh", background:"linear-gradient(135deg,#FFF0F5 0%,#FFF5EE 50%,#FFF9F0 100%)", fontFamily:"'Apple SD Gothic Neo','Noto Sans KR',sans-serif", paddingBottom:90 }}>
@@ -334,11 +383,12 @@ function ParentingHub({ cfg, onLock, onReset }) {
         {tab==="일정" && <EventsTab events={data.events} filteredEvents={filteredEvents} tags={eventTags} filterTag={filterTag} setFilterTag={setFilterTag} mutate={mutate} showAdd={showAdd} setShowAdd={setShowAdd} showToast={showToast} />}
         {tab==="할일" && <TodosTab todos={todos} mutate={mutate} showAdd={showAdd} setShowAdd={setShowAdd} showToast={showToast} />}
         {tab==="구매목록" && <ItemsTab items={data.items} filteredItems={filteredItems} cats={itemCats} filterTag={filterTag} setFilterTag={setFilterTag} mutate={mutate} showAdd={showAdd} setShowAdd={setShowAdd} showToast={showToast} />}
+        {tab==="남편할일" && <HusbandTab husband={husband} mutate={mutate} showToast={showToast} />}
         {tab==="울산준비" && <UlsanTab ulsan={ulsan} mutate={mutate} showToast={showToast} />}
         {tab==="놀이장소" && <PlacesTab places={data.places} filteredPlaces={filteredPlaces} tags={placeTags} filterTag={filterTag} setFilterTag={setFilterTag} mutate={mutate} showAdd={showAdd} setShowAdd={setShowAdd} showToast={showToast} />}
       </div>
 
-      {!showAdd && tab!=="울산준비" && <button onClick={()=>setShowAdd(true)} style={{ position:"fixed", bottom:28, right:20, width:58, height:58, borderRadius:"50%", background:tab==="일정"?"linear-gradient(135deg,#FFB7C5,#FF85A1)":tab==="할일"?"linear-gradient(135deg,#CE93D8,#B39DDB)":tab==="구매목록"?"linear-gradient(135deg,#A5D6A7,#80CBC4)":"linear-gradient(135deg,#CE93D8,#B39DDB)", border:"none", color:"#fff", fontSize:30, cursor:"pointer", boxShadow:"0 6px 20px rgba(255,150,150,0.35)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:200, transition:"transform 0.15s" }} onMouseOver={e=>e.currentTarget.style.transform="scale(1.1)"} onMouseOut={e=>e.currentTarget.style.transform="scale(1)"}>+</button>}
+      {!showAdd && tab!=="울산준비" && tab!=="남편할일" && <button onClick={()=>setShowAdd(true)} style={{ position:"fixed", bottom:28, right:20, width:58, height:58, borderRadius:"50%", background:tab==="일정"?"linear-gradient(135deg,#FFB7C5,#FF85A1)":tab==="할일"?"linear-gradient(135deg,#CE93D8,#B39DDB)":tab==="구매목록"?"linear-gradient(135deg,#A5D6A7,#80CBC4)":"linear-gradient(135deg,#CE93D8,#B39DDB)", border:"none", color:"#fff", fontSize:30, cursor:"pointer", boxShadow:"0 6px 20px rgba(255,150,150,0.35)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:200, transition:"transform 0.15s" }} onMouseOver={e=>e.currentTarget.style.transform="scale(1.1)"} onMouseOut={e=>e.currentTarget.style.transform="scale(1)"}>+</button>}
       {toast&&<div style={{ position:"fixed", bottom:92, left:"50%", transform:"translateX(-50%)", background:"#7B4F5E", color:"#fff", borderRadius:20, padding:"10px 22px", fontSize:13, fontWeight:600, zIndex:999, whiteSpace:"nowrap", animation:"fadeIn 0.2s", boxShadow:"0 4px 16px rgba(123,79,94,0.3)" }}>{toast}</div>}
       <style>{`@keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}} @keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}} @keyframes wobble{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}`}</style>
     </div>
@@ -651,6 +701,149 @@ function ItemsTab({ items, filteredItems, cats, filterTag, setFilterTag, mutate,
       </label>
       <ActionRow accentColor="#A5D6A7" onCancel={handleCancel} onConfirm={handleConfirm} confirmLabel={editId?"수정하기":"추가하기"} />
     </AddPanel>}
+  </>;
+}
+
+// ── 남편이 할 일 탭 ──────────────────────────────────────────────
+// 접고 펼치기·이름 수정·추가·삭제가 되는 체크리스트 한 묶음 (최상위 컴포넌트여야 입력 중 포커스가 유지됨)
+function ChecklistSection({ title, items, accent, onToggle, onRemove, onEdit, onAdd, onReset, defaultOpen=true, hint }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [editId, setEditId] = useState(null);
+  const [ef, setEf] = useState({ name:"", note:"" });
+  const [adding, setAdding] = useState(false);
+  const [af, setAf] = useState({ name:"", note:"" });
+  const done = items.filter(i=>i.done).length;
+  const smallBtn = { border:"none", borderRadius:10, padding:"6px 12px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit" };
+
+  return (
+    <div style={{ marginTop:22 }}>
+      <div onClick={()=>setOpen(o=>!o)} style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", cursor:"pointer" }}>
+        <span style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>{title}</span>
+        <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({done}/{items.length})</span>
+        <span style={{ color:"#4A8FD0", fontSize:13, fontWeight:700, whiteSpace:"nowrap", background:"#E8F2FC", borderRadius:10, padding:"2px 10px" }}>{open?"접기 ▲":"펼치기 ▼"}</span>
+      </div>
+      {open && <>
+        {hint && <div style={{ fontSize:12, color:"#C4A0AA", margin:"6px 2px 0" }}>{hint}</div>}
+        {onReset && <div style={{ marginTop:8 }}><button onClick={onReset} style={{ ...smallBtn, background:"#FFF0F3", color:"#C4A0AA" }}>체크 초기화</button></div>}
+        <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:10 }}>
+          {items.map(i => editId===i.id ? (
+            <div key={i.id} style={{ background:"#F6FAFE", borderRadius:16, padding:"12px 14px", border:`1.5px solid ${accent}77` }}>
+              <FInput label="내용" value={ef.name} onChange={v=>setEf(f=>({...f,name:v}))} />
+              <FInput label="설명 (선택)" value={ef.note} onChange={v=>setEf(f=>({...f,note:v}))} />
+              <div style={{ display:"flex", gap:8 }}>
+                <button onClick={()=>setEditId(null)} style={{ ...smallBtn, flex:1, background:"#FFE4E8", color:"#C4A0AA" }}>취소</button>
+                <button onClick={()=>{ if(!ef.name.trim()) return; onEdit(i.id, ef.name.trim(), ef.note.trim()); setEditId(null); }} style={{ ...smallBtn, flex:1, background:accent, color:"#fff" }}>저장</button>
+              </div>
+            </div>
+          ) : (
+            <div key={i.id} style={{ background:"#fff", borderRadius:16, padding:"10px 14px", boxShadow:"0 2px 12px rgba(127,181,232,0.15)", display:"flex", alignItems:"center", gap:10, opacity:i.done?0.55:1 }}>
+              <button onClick={()=>onToggle(i.id)} style={{ width:24, height:24, borderRadius:8, border:`2px solid ${i.done?accent:"#D6E6F5"}`, background:i.done?accent:"#fff", color:"#fff", fontSize:14, cursor:"pointer", flexShrink:0, padding:0 }}>{i.done?"✓":""}</button>
+              <div onClick={()=>onToggle(i.id)} style={{ flex:1, minWidth:0, cursor:"pointer" }}>
+                <div style={{ fontSize:14, color:"#7B4F5E", fontWeight:600, textDecoration:i.done?"line-through":"none", wordBreak:"keep-all" }}>{i.name}</div>
+                {i.note && <div style={{ fontSize:12, color:"#B0909A", marginTop:2, lineHeight:1.5, wordBreak:"keep-all" }}>{i.note}</div>}
+              </div>
+              <EditBtn onClick={()=>{ setEf({ name:i.name, note:i.note||"" }); setEditId(i.id); }} />
+              <DelBtn onClick={()=>onRemove(i.id)} />
+            </div>
+          ))}
+        </div>
+        {!adding
+          ? <button onClick={()=>setAdding(true)} style={{ width:"100%", marginTop:10, padding:"10px 0", borderRadius:14, border:`1.5px dashed ${accent}`, background:"#F6FAFE", color:"#4A8FD0", fontWeight:700, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>+ 항목 추가</button>
+          : <div style={{ marginTop:10, background:"#fff", borderRadius:16, padding:"12px 14px", border:`1.5px solid ${accent}77` }}>
+              <FInput label="내용" value={af.name} onChange={v=>setAf(f=>({...f,name:v}))} />
+              <FInput label="설명 (선택)" value={af.note} onChange={v=>setAf(f=>({...f,note:v}))} />
+              <div style={{ display:"flex", gap:8 }}>
+                <button onClick={()=>{ setAdding(false); setAf({ name:"", note:"" }); }} style={{ ...smallBtn, flex:1, background:"#FFE4E8", color:"#C4A0AA" }}>취소</button>
+                <button onClick={()=>{ if(!af.name.trim()) return; onAdd(af.name.trim(), af.note.trim()); setAf({ name:"", note:"" }); setAdding(false); }} style={{ ...smallBtn, flex:1, background:accent, color:"#fff" }}>추가</button>
+              </div>
+            </div>}
+      </>}
+    </div>
+  );
+}
+
+function HusbandTab({ husband, mutate, showToast }) {
+  const ACCENT = "#7FB5E8";
+  const blankWeek = { week:"", exam:"", prep:"", memo:"" };
+  const [weekForm, setWeekForm] = useState(blankWeek);
+  const [weekEditId, setWeekEditId] = useState(null);
+  const [showWeekForm, setShowWeekForm] = useState(false);
+  const [openWeeks, setOpenWeeks] = useState(true);
+
+  const upd = fn => mutate(d=>({ ...d, husband: fn(d.husband || HUSBAND_DEFAULT) }));
+  const handlers = key => ({
+    onToggle: id => upd(h=>({ ...h, [key]:h[key].map(i=>i.id===id?{...i,done:!i.done}:i) })),
+    onRemove: id => { upd(h=>({ ...h, [key]:h[key].filter(i=>i.id!==id) })); showToast("삭제됨 🗑️"); },
+    onEdit: (id,name,note) => { upd(h=>({ ...h, [key]:h[key].map(i=>{ if(i.id!==id) return i; const n={...i,name}; if(note) n.note=note; else delete n.note; return n; }) })); showToast("수정됨 ✏️"); },
+    onAdd: (name,note) => { upd(h=>({ ...h, [key]:[...h[key], { id:`h${Date.now()}`, name, ...(note?{note}:{}), done:false }] })); showToast("추가됨 💝"); },
+  });
+  const resetWeekly = () => { upd(h=>({ ...h, weekly:h.weekly.map(i=>({...i,done:false})) })); showToast("이번 주 확인 초기화 ↺"); };
+
+  const total = husband.pregnancy.length + husband.birth.length;
+  const doneAll = husband.pregnancy.filter(i=>i.done).length + husband.birth.filter(i=>i.done).length;
+  const weeks = [...(husband.weeks||[])].sort((a,b)=>(Number(a.week)||0)-(Number(b.week)||0));
+
+  function saveWeek() {
+    if (!String(weekForm.week).trim()) return;
+    if (weekEditId) { upd(h=>({ ...h, weeks:h.weeks.map(w=>w.id===weekEditId?{...w,...weekForm}:w) })); showToast("수정됨 ✏️"); }
+    else { upd(h=>({ ...h, weeks:[...(h.weeks||[]), { id:`wk${Date.now()}`, ...weekForm }] })); showToast("주차 기록 추가됨 📝"); }
+    setWeekForm(blankWeek); setWeekEditId(null); setShowWeekForm(false);
+  }
+  function startWeekEdit(w) {
+    setWeekForm({ week:w.week, exam:w.exam||"", prep:w.prep||"", memo:w.memo||"" }); setWeekEditId(w.id); setShowWeekForm(true);
+  }
+  const smallBtn = { border:"none", borderRadius:10, padding:"6px 12px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit" };
+
+  return <>
+    <ProgressBar done={doneAll} total={total} label="💝 임신·출산 준비 체크" color={ACCENT} />
+
+    <ChecklistSection title="🤰 임신 중" items={husband.pregnancy} accent={ACCENT} {...handlers("pregnancy")} />
+    <ChecklistSection title="👶 출산 전후" items={husband.birth} accent={ACCENT} {...handlers("birth")} />
+    <ChecklistSection title="📅 매주 한 번 확인" hint="주차가 바뀔 때마다 초기화하고 다시 체크해요." items={husband.weekly} accent={ACCENT} onReset={resetWeekly} {...handlers("weekly")} />
+
+    <div style={{ marginTop:22 }}>
+      <div onClick={()=>setOpenWeeks(o=>!o)} style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", cursor:"pointer" }}>
+        <span style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>📝 주차별 기록</span>
+        <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({weeks.length})</span>
+        <span style={{ color:"#4A8FD0", fontSize:13, fontWeight:700, whiteSpace:"nowrap", background:"#E8F2FC", borderRadius:10, padding:"2px 10px" }}>{openWeeks?"접기 ▲":"펼치기 ▼"}</span>
+      </div>
+      {openWeeks && <>
+        {weeks.length===0 && !showWeekForm && <div style={{ fontSize:12, color:"#C4A0AA", margin:"8px 2px 0" }}>주차별 검사·검진, 준비할 것, 아내 상태를 기록해보세요.</div>}
+        <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:10 }}>
+          {weeks.map(w=>(
+            <div key={w.id} style={{ background:"#fff", borderRadius:16, padding:"12px 14px", boxShadow:"0 2px 12px rgba(127,181,232,0.15)" }}>
+              <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                <span style={{ background:"#E8F2FC", color:"#4A8FD0", borderRadius:10, padding:"2px 10px", fontWeight:800, fontSize:13 }}>{w.week}주차</span>
+                <div style={{ flex:1 }} />
+                <EditBtn onClick={()=>startWeekEdit(w)} />
+                <DelBtn onClick={()=>{ upd(h=>({ ...h, weeks:h.weeks.filter(x=>x.id!==w.id) })); showToast("삭제됨 🗑️"); }} />
+              </div>
+              {[["검사·검진",w.exam],["준비할 것",w.prep],["아내 상태 메모",w.memo]].map(([l,v])=> v ? (
+                <div key={l} style={{ marginTop:6, fontSize:13, color:"#7B4F5E", lineHeight:1.5, wordBreak:"keep-all" }}><b style={{ color:"#B0909A", fontSize:11 }}>{l}</b><br/>{v}</div>
+              ) : null)}
+            </div>
+          ))}
+        </div>
+        {!showWeekForm
+          ? <button onClick={()=>{ setWeekForm(blankWeek); setWeekEditId(null); setShowWeekForm(true); }} style={{ width:"100%", marginTop:10, padding:"10px 0", borderRadius:14, border:`1.5px dashed ${ACCENT}`, background:"#F6FAFE", color:"#4A8FD0", fontWeight:700, fontSize:13, cursor:"pointer", fontFamily:"inherit" }}>+ 주차 기록 추가</button>
+          : <div style={{ marginTop:10, background:"#fff", borderRadius:16, padding:"12px 14px", border:`1.5px solid ${ACCENT}77` }}>
+              <FInput label="주차 (숫자)" type="number" placeholder="예: 20" value={weekForm.week} onChange={v=>setWeekForm(f=>({...f,week:v}))} />
+              <FInput label="검사·검진" value={weekForm.exam} onChange={v=>setWeekForm(f=>({...f,exam:v}))} />
+              <FInput label="준비할 것" value={weekForm.prep} onChange={v=>setWeekForm(f=>({...f,prep:v}))} />
+              <FInput label="아내 상태 메모" value={weekForm.memo} onChange={v=>setWeekForm(f=>({...f,memo:v}))} />
+              <div style={{ display:"flex", gap:8 }}>
+                <button onClick={()=>{ setShowWeekForm(false); setWeekEditId(null); }} style={{ ...smallBtn, flex:1, background:"#FFE4E8", color:"#C4A0AA" }}>취소</button>
+                <button onClick={saveWeek} style={{ ...smallBtn, flex:1, background:ACCENT, color:"#fff" }}>{weekEditId?"수정":"추가"}</button>
+              </div>
+            </div>}
+      </>}
+    </div>
+
+    <ChecklistSection title="🩺 검진 가서 물어볼 것" hint="물어봤으면 체크해요." items={husband.questions} accent={ACCENT} defaultOpen={false} {...handlers("questions")} />
+
+    <div style={{ marginTop:24, fontSize:11, color:"#C4A0AA", lineHeight:1.6, textAlign:"center", wordBreak:"keep-all" }}>
+      인스타그램 게시물·릴스에서 반복되는 내용을 정리한 목록 (2026-12-23 작성)입니다.<br/>검사·영양제·약 등 의학적인 내용은 병원 의사의 지시를 따르세요.
+    </div>
   </>;
 }
 
