@@ -653,16 +653,27 @@ function ItemsTab({ items, filteredItems, cats, filterTag, setFilterTag, mutate,
 }
 
 // ── 울산 방문 준비물 탭 ───────────────────────────────────────────
+// 이름 비교용: 괄호 내용, 수량(3개·2벌 등), 공백 제거
+const normName = n => n.toLowerCase().replace(/\(.*?\)/g,"").replace(/\d+\s*(개|벌|켤레|장|팩|세트)?/g,"").replace(/[\s·.,-]/g,"");
+const isSimilar = (a,b) => { const x=normName(a), y=normName(b); return x.length>=2 && y.length>=2 && (x===y || x.includes(y) || y.includes(x)); };
+
 function UlsanTab({ ulsan, mutate, showToast }) {
   const ACCENT = "#FFB74D";
   const [form, setForm] = useState({ list:"bring", cat:"", name:"" });
   const [showForm, setShowForm] = useState(false);
+  const [openBring, setOpenBring] = useState(true);
   const [openHave, setOpenHave] = useState(false);
+  const [edit, setEdit] = useState(null); // { list, id, name, cat }
+  const [showDup, setShowDup] = useState(false);
 
   const bring = ulsan.bring, have = ulsan.have;
   const doneCnt = bring.filter(i=>i.done).length;
   const cats = l => [...new Set(l.map(i=>i.cat))];
   const allCats = [...new Set([...cats(bring), ...cats(have)])];
+
+  const dupOfBring = i => have.filter(h=>isSimilar(i.name,h.name));
+  const dupOfHave = i => bring.filter(b=>isSimilar(i.name,b.name));
+  const dupPairs = bring.map(b=>({ b, hs:dupOfBring(b) })).filter(x=>x.hs.length);
 
   // 항상 최신 d.ulsan 기준으로 갱신 (필드가 없으면 초기값에서 시작)
   const upd = fn => mutate(d=>({ ...d, ulsan: fn(d.ulsan || ULSAN_DEFAULT) }));
@@ -670,34 +681,83 @@ function UlsanTab({ ulsan, mutate, showToast }) {
   function toggle(id) { upd(u=>({ ...u, bring:u.bring.map(i=>i.id===id?{...i,done:!i.done}:i) })); }
   function remove(list, id) { upd(u=>({ ...u, [list]:u[list].filter(i=>i.id!==id) })); showToast("삭제됨 🗑️"); }
   function resetChecks() { upd(u=>({ ...u, bring:u.bring.map(i=>({...i,done:false})) })); showToast("체크 모두 해제 ↺"); }
+  function startEdit(list, i) { setEdit(e => e && e.id===i.id ? null : { list, id:i.id, name:i.name, cat:i.cat }); }
+  function saveEdit() {
+    const name = edit.name.trim(), cat = edit.cat.trim() || "기타";
+    if (!name) return;
+    const { list, id } = edit;
+    upd(u=>({ ...u, [list]:u[list].map(i=>i.id===id?{...i,name,cat}:i) }));
+    showToast("수정됨 ✏️"); setEdit(null);
+  }
   function add() {
     const name = form.name.trim(), cat = form.cat.trim() || "기타";
     if (!name) return;
+    const other = form.list==="bring" ? have : bring;
+    const hit = other.find(o=>isSimilar(name,o.name));
     const item = { id:`u${Date.now()}`, cat, name, ...(form.list==="bring"?{done:false}:{}) };
     upd(u=>({ ...u, [form.list]:[...u[form.list], item] }));
-    showToast(form.list==="bring"?"가져갈 것 추가됨 🧳":"울산에 있는 것 추가됨 🏠");
+    showToast(hit ? `추가됨 · ${form.list==="bring"?"울산에":"가져갈 목록에"} '${hit.name}' 있어요 ⚠️` : (form.list==="bring"?"가져갈 것 추가됨 🧳":"울산에 있는 것 추가됨 🏠"));
     setForm(f=>({ ...f, name:"" }));
   }
 
   const card = { background:"#fff", borderRadius:16, padding:"10px 14px", boxShadow:"0 2px 12px rgba(255,150,150,0.1)" };
   const catHead = { fontSize:12, fontWeight:800, color:"#C4A0AA", margin:"16px 4px 6px" };
+  const badge = { display:"inline-block", marginTop:3, background:"#FFF3E0", color:"#E08A00", borderRadius:8, padding:"1px 8px", fontSize:11, fontWeight:700 };
+  const smallBtn = { border:"none", borderRadius:10, padding:"6px 12px", fontSize:12, fontWeight:700, cursor:"pointer", fontFamily:"inherit" };
+
+  function editRow(i) {
+    return (
+      <div key={i.id} style={{ ...card, border:`1.5px solid ${ACCENT}66`, background:"#FFFBF3" }}>
+        <FInput label="이름" value={edit.name} onChange={v=>setEdit(e=>({...e,name:v}))} />
+        <FInput label="분류" value={edit.cat} onChange={v=>setEdit(e=>({...e,cat:v}))} />
+        <div style={{ display:"flex", gap:8 }}>
+          <button onClick={()=>setEdit(null)} style={{ ...smallBtn, flex:1, background:"#FFE4E8", color:"#C4A0AA" }}>취소</button>
+          <button onClick={saveEdit} style={{ ...smallBtn, flex:1, background:ACCENT, color:"#fff" }}>저장</button>
+        </div>
+      </div>
+    );
+  }
+
+  const Chevron = ({ open }) => <span style={{ color:"#C4A0AA", fontSize:13 }}>{open?"접기 ▲":"펼치기 ▼"}</span>;
 
   return <>
     <ProgressBar done={doneCnt} total={bring.length} label="🧳 구로에서 챙긴 짐" color={ACCENT} />
 
+    {dupPairs.length>0 && (
+      <div style={{ marginTop:12, background:"#FFF3E0", borderRadius:14, padding:"10px 14px" }}>
+        <div onClick={()=>setShowDup(o=>!o)} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", cursor:"pointer", fontSize:13, fontWeight:700, color:"#C97B00" }}>
+          <span>⚠️ 울산에 이미 있을 수 있는 항목 {dupPairs.length}개</span>
+          <span style={{ fontSize:12 }}>{showDup?"닫기 ▲":"보기 ▼"}</span>
+        </div>
+        {showDup && <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:6 }}>
+          {dupPairs.map(({b,hs})=>(
+            <div key={b.id} style={{ fontSize:13, color:"#7B4F5E" }}>🧳 <b>{b.name}</b> ↔ 🏠 {hs.map(h=>h.name).join(", ")}</div>
+          ))}
+          <div style={{ fontSize:11, color:"#C4A0AA", marginTop:2 }}>이름이 비슷한 항목을 자동으로 찾은 거라, 실제로는 다른 물건일 수도 있어요.</div>
+        </div>}
+      </div>
+    )}
+
     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:18 }}>
-      <div style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>🧳 구로에서 가져갈 것</div>
-      <button onClick={resetChecks} style={{ background:"#FFF0F3", border:"none", borderRadius:12, padding:"5px 12px", fontSize:12, color:"#C4A0AA", fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>체크 초기화</button>
+      <div onClick={()=>setOpenBring(o=>!o)} style={{ display:"flex", alignItems:"center", gap:10, cursor:"pointer", flex:1 }}>
+        <div style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>🧳 구로에서 가져갈 것 <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({doneCnt}/{bring.length})</span></div>
+        <Chevron open={openBring} />
+      </div>
+      {openBring && <button onClick={resetChecks} style={{ ...smallBtn, background:"#FFF0F3", color:"#C4A0AA" }}>체크 초기화</button>}
     </div>
-    {bring.length===0 && <EmptyState msg="가져갈 것이 없어요" sub="아래 + 버튼으로 추가해보세요" />}
-    {cats(bring).map(c=>(
+    {openBring && bring.length===0 && <EmptyState msg="가져갈 것이 없어요" sub="아래 + 항목 추가로 넣어보세요" />}
+    {openBring && cats(bring).map(c=>(
       <div key={c}>
         <div style={catHead}>{c}</div>
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {bring.filter(i=>i.cat===c).map(i=>(
+          {bring.filter(i=>i.cat===c).map(i=> edit && edit.id===i.id ? editRow(i) : (
             <div key={i.id} style={{ ...card, display:"flex", alignItems:"center", gap:10, opacity:i.done?0.55:1 }}>
               <button onClick={()=>toggle(i.id)} style={{ width:24, height:24, borderRadius:8, border:`2px solid ${i.done?ACCENT:"#FFD6DF"}`, background:i.done?ACCENT:"#fff", color:"#fff", fontSize:14, cursor:"pointer", flexShrink:0, padding:0 }}>{i.done?"✓":""}</button>
-              <div onClick={()=>toggle(i.id)} style={{ flex:1, fontSize:14, color:"#7B4F5E", fontWeight:600, textDecoration:i.done?"line-through":"none", cursor:"pointer" }}>{i.name}</div>
+              <div style={{ flex:1 }}>
+                <div onClick={()=>toggle(i.id)} style={{ fontSize:14, color:"#7B4F5E", fontWeight:600, textDecoration:i.done?"line-through":"none", cursor:"pointer" }}>{i.name}</div>
+                {dupOfBring(i).length>0 && <span style={badge}>🏠 울산에도 있음: {dupOfBring(i).map(h=>h.name).join(", ")}</span>}
+              </div>
+              <EditBtn onClick={()=>startEdit("bring", i)} />
               <DelBtn onClick={()=>remove("bring", i.id)} />
             </div>
           ))}
@@ -707,15 +767,19 @@ function UlsanTab({ ulsan, mutate, showToast }) {
 
     <div onClick={()=>setOpenHave(o=>!o)} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:28, cursor:"pointer" }}>
       <div style={{ fontWeight:800, fontSize:15, color:"#7B4F5E" }}>🏠 울산에 있는 것 <span style={{ fontSize:12, color:"#C4A0AA", fontWeight:600 }}>({have.length})</span></div>
-      <span style={{ color:"#C4A0AA", fontSize:13 }}>{openHave?"접기 ▲":"펼치기 ▼"}</span>
+      <Chevron open={openHave} />
     </div>
     {openHave && cats(have).map(c=>(
       <div key={c}>
         <div style={catHead}>{c}</div>
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          {have.filter(i=>i.cat===c).map(i=>(
+          {have.filter(i=>i.cat===c).map(i=> edit && edit.id===i.id ? editRow(i) : (
             <div key={i.id} style={{ ...card, display:"flex", alignItems:"center", gap:10 }}>
-              <div style={{ flex:1, fontSize:14, color:"#7B4F5E", fontWeight:600 }}>{i.name}</div>
+              <div style={{ flex:1 }}>
+                <div style={{ fontSize:14, color:"#7B4F5E", fontWeight:600 }}>{i.name}</div>
+                {dupOfHave(i).length>0 && <span style={badge}>🧳 가져갈 목록에도 있음: {dupOfHave(i).map(b=>b.name).join(", ")}</span>}
+              </div>
+              <EditBtn onClick={()=>startEdit("have", i)} />
               <DelBtn onClick={()=>remove("have", i.id)} />
             </div>
           ))}
