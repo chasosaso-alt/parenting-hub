@@ -21,6 +21,14 @@ function b64dec(b64) {
 }
 const hdr = cfg => ({ Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
 const fileUrl = cfg => `${API}/repos/${cfg.repo}/contents/data.json`;
+async function httpErr(r) {
+  let detail = "";
+  try { detail = (await r.json()).message || ""; } catch {}
+  const e = new Error(`GitHub 응답 오류 ${r.status}${detail ? " – " + detail : ""}`);
+  e.status = r.status;
+  if (r.status === 403 && /resource not accessible|permission/i.test(detail)) e.perm = true;
+  return e;
+}
 function authErr() { const e = new Error("auth"); e.auth = true; return e; }
 
 // 토큰/저장소 확인: 공개 저장소면 거부 (데이터가 누구에게나 보이므로)
@@ -41,7 +49,7 @@ export async function fetchData(cfg) {
   const r = await fetch(`${fileUrl(cfg)}?t=${Date.now()}`, { headers: hdr(cfg), cache: "no-store" });
   if (r.status === 404) return { missing: true };
   if (r.status === 401) throw authErr();
-  if (!r.ok) throw new Error("http " + r.status);
+  if (!r.ok) throw await httpErr(r);
   const j = await r.json();
   return { data: JSON.parse(b64dec(j.content)), sha: j.sha };
 }
@@ -53,7 +61,7 @@ export async function saveData(cfg, data, sha) {
   const r = await fetch(fileUrl(cfg), { method: "PUT", headers: { ...hdr(cfg), "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (r.status === 409 || r.status === 422) { const e = new Error("conflict"); e.conflict = true; throw e; }
   if (r.status === 401) throw authErr();
-  if (!r.ok) throw new Error("http " + r.status);
+  if (!r.ok) throw await httpErr(r);
   const j = await r.json();
   return j.content.sha;
 }

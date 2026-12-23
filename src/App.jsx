@@ -193,6 +193,7 @@ function ParentingHub({ cfg, onLock, onReset }) {
   const [showAdd, setShowAdd] = useState(false);
   const [toast, setToast] = useState(null);
   const [syncStatus, setSyncStatus] = useState("syncing");
+  const [errMsg, setErrMsg] = useState("");
 
   const dataRef = useRef(null);     // 화면에 보이는 최신 데이터
   const shaRef = useRef(null);      // 마지막으로 알고 있는 파일 버전
@@ -206,7 +207,10 @@ function ParentingHub({ cfg, onLock, onReset }) {
 
   function handleErr(e) {
     if (e && e.auth) { if (!authFailed.current) { authFailed.current = true; alert("GitHub 토큰이 만료되었거나 권한이 없어요. 설정을 다시 해주세요."); onReset(); } }
-    else setSyncStatus("offline");
+    else {
+      setSyncStatus("offline");
+      setErrMsg(e && e.perm ? "토큰에 쓰기 권한이 없어요. 토큰의 Repository permissions → Contents를 'Read and write'로 바꾸고, 저장소가 parenting-data 하나만 선택돼 있는지 확인해주세요. (" + e.message + ")" : (e && e.message) || "알 수 없는 오류");
+    }
   }
 
   const flush = useCallback(async () => {
@@ -228,7 +232,7 @@ function ParentingHub({ cfg, onLock, onReset }) {
           apply(m);
         }
       }
-      setSyncStatus("synced");
+      setSyncStatus("synced"); setErrMsg("");
     } catch (e) { handleErr(e); }
     finally { running.current = false; }
   }, [cfg]);
@@ -247,7 +251,7 @@ function ParentingHub({ cfg, onLock, onReset }) {
       } else if (r.sha !== shaRef.current) {
         shaRef.current = r.sha; apply(r.data);
       }
-      setSyncStatus("synced");
+      setSyncStatus("synced"); setErrMsg("");
     } catch (e) { handleErr(e); }
   }, [cfg, flush]);
 
@@ -268,7 +272,7 @@ function ParentingHub({ cfg, onLock, onReset }) {
     flush();
   }, [flush, apply]);
 
-  if (!data) return <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:"linear-gradient(135deg,#FFF0F5,#FFF5EE)" }}><div style={{ fontSize:60, animation:"bounce 1s ease-in-out infinite" }}>🐻</div><style>{`@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}`}</style></div>;
+  if (!data) return <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", background:"linear-gradient(135deg,#FFF0F5,#FFF5EE)", fontFamily:"'Apple SD Gothic Neo','Noto Sans KR',sans-serif", padding:"0 24px", textAlign:"center" }}><div style={{ fontSize:60, animation:"bounce 1s ease-in-out infinite" }}>🐻</div>{errMsg && <><div style={{ marginTop:16, color:"#D64F6A", fontSize:13, fontWeight:600, lineHeight:1.6, maxWidth:320, wordBreak:"keep-all" }}>데이터를 불러오지 못했어요<br/>{errMsg}</div><div style={{ display:"flex", gap:10, marginTop:16 }}><button onClick={()=>{setErrMsg("");pull();}} style={{ padding:"10px 18px", borderRadius:14, border:"none", background:"#FFE4E8", color:"#7B4F5E", fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>다시 시도</button><button onClick={onReset} style={{ padding:"10px 18px", borderRadius:14, border:"none", background:"linear-gradient(135deg,#FFB7C5,#FFCBA4)", color:"#7B4F5E", fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>설정 다시 하기</button></div></>}<style>{`@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}`}</style></div>;
 
   const todos = data.todos || [];
   const ulsan = data.ulsan || ULSAN_DEFAULT;
